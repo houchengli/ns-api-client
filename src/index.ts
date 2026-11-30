@@ -1,5 +1,5 @@
 export { NetSuiteClient } from './client.js';
-export type { TransformOptions } from './modules/record.js';
+export type { TransformOptions } from './suitetalk/record.js';
 export {
   type Account,
   AsyncJob,

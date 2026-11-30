@@ -1,6 +1,6 @@
-# NetSuite SDK 架构与公开 API
+# ns-api-client API 参考
 
-设计基于已安装的 `@brokenrubik/netsuite-sdk@0.6.0`。业务代码通过一个 `NetSuiteClient` 访问七个模块。
+适用于 `ns-api-client@0.1.0`，底层依赖为 `@brokenrubik/netsuite-sdk@0.6.0`。安装、凭据准备和首次查询见 [README](../README.md)。
 
 | 模块 | 公开方法 |
 |---|---|
@@ -12,17 +12,9 @@
 | [ns.http](#http) · 底层 HTTP | `request`、`requestRaw` |
 | [ns.auth](#auth) · Token 缓存 | `hasValidToken`、`getTokenExpiration`、`clearTokenCache` |
 
-```ts
-import { NetSuiteClient, type Customer } from 'ns-api-client';
+还可直接查阅 [客户端配置](#config)、[异步作业](#jobs) 和 [异常处理](#errors)。
 
-const ns = new NetSuiteClient(config);
-const customer = await ns.record.get<Customer>('customer', '42');
-const row = await ns.suiteql.queryOne<{ id: string }>('SELECT id FROM customer ORDER BY id');
-```
-
-下表的“结果”均为 `await` 后的类型，同步方法单独标出。签名中的 `?` 表示可省略，`T` 和 `Row` 默认是 `unknown`。最后一列可用于从底层 SDK 迁移。
-
-`options?` 表示整份设置可以省略，例如 `ns.record.list('customer')`；需要分页时传 `ns.record.list('customer', { limit: 50, offset: 0 })`。下文用 `字段?: 类型` 标记可选字段。RESTlet 的 `options` 是必填对象。
+各表示例中的 `ns` 为已创建的客户端，`Customer` 等类型从 `ns-api-client` 导入。“结果”是 `await` 后的类型，同步方法单独标出。`T` 和 `Row` 默认为 `unknown`，显式泛型应与实际返回字段一致。`options?` 可整体省略；RESTlet 的 `options` 必填。
 
 <a id="record"></a>
 
@@ -37,9 +29,9 @@ const row = await ns.suiteql.queryOne<{ id: string }>('SELECT id FROM customer O
 | `ns.record.update(type, id, data, options?)` | 更新记录。可选 `replace`、`replaceSelectedFields` | `MutationResult` | `updateRecord` |
 | `ns.record.delete(type, id)` | 删除指定记录 | `MutationResult` | `deleteRecord` |
 | `ns.record.upsert(type, externalId, data, options?)` | 按 External ID 创建或更新。可选 `replace` | `MutationResult` | `upsertRecord` |
-| `ns.record.transform({ fromType, fromId, toType, data? })` | 将来源记录转换为目标记录。可用 `data` 设置目标字段 | `MutationResult` | **新增**，复用 `requestRaw` |
+| `ns.record.transform({ fromType, fromId, toType, data? })` | 将来源记录转换为目标记录。可用 `data` 设置目标字段 | `MutationResult` | 复用 `requestRaw` |
 
-**Record 的 options**
+**记录选项**
 
 | 适用方法 | 字段与类型 | 用途与省略行为 |
 |---|---|---|
@@ -51,10 +43,10 @@ const row = await ns.suiteql.queryOne<{ id: string }>('SELECT id FROM customer O
 | `create`、`update`、`upsert` | `replace?: string` | 要整体替换的子列表名，多个用逗号分隔。例如 `{ replace: 'item' }` 用提交的行替换整个 item 子列表。省略时沿用默认合并行为。 |
 | `update` | `replaceSelectedFields?: boolean` | 传 `true` 启用 NetSuite 的选定字段替换语义，允许将 `replace` 指定的主体字段作为替换目标；省略时执行普通 PATCH。 |
 
-`type` 与 ID 均为字符串，支持自定义记录类型。列表的每项只含 `id` 和 `links`。写操作返回 `success`、`id`、`location`，以及响应中可用的 `operationId`、`jobId`、`propertyValidation`。服务端未提供 ID 时，`id` 可为空字符串。
+`type` 与 ID 均为字符串，支持自定义记录类型。`TransformOptions` 中的 `fromType`、`fromId`、`toType` 必填，`data?: object` 可包含目标记录字段。列表的每项只含 `id` 和 `links`。写操作返回 `success`、`id`、`location`，以及响应中可用的 `operationId`、`jobId`、`propertyValidation`。服务端未提供 ID 时，`id` 可为空字符串。
 
 ```ts
-const email = await ns.record.get<Pick<Customer, 'email'>>('customer', '42', { fields: 'email' });
+const customer = await ns.record.get<Pick<Customer, 'email'>>('customer', '42', { fields: 'email' });
 const invoice = await ns.record.transform({
   fromType: 'salesOrder', fromId: '123', toType: 'invoice', data: { memo: '按订单开票' },
 });
@@ -70,10 +62,12 @@ const invoice = await ns.record.transform({
 |---|---|---|---|
 | `ns.suiteql.query<Row>(sql, options?)` | 执行 SQL，返回一页。可选 `limit`、`offset` | `PaginatedResponse<Row>` | `suiteql` |
 | `ns.suiteql.queryAll<Row>(sql)` | 自动翻页并合并结果，沿用底层 100000 行上限 | `Row[]` | `suiteqlAll` |
-| `ns.suiteql.queryOne<Row>(sql)` | 只请求一行，无匹配时返回 null。需要确定顺序时在 SQL 指定 ORDER BY | `Row` 或 `null` | **新增**，调用一次 `suiteql(sql, { limit: 1 })` |
-| `ns.suiteql.queryAsync(sql, options?)` | 提交异步查询。可选 `limit`、`offset`，作业结果为所请求的一页 | `AsyncJob` | `suiteqlAsync` |
+| `ns.suiteql.queryOne<Row>(sql)` | 只请求一行，无匹配时返回 null。需要确定顺序时在 SQL 指定 ORDER BY | `Row` 或 `null` | 调用一次 `suiteql(sql, { limit: 1 })` |
+| `ns.suiteql.queryAsync(sql, options?)` | 提交异步查询。可选 `limit`、`offset`，作业结果为所请求的一页，读取方式见 [AsyncJob](#jobs) | `AsyncJob` | `suiteqlAsync` |
 
-**SuiteQL 的 options** — `query` 和 `queryAsync` 共用 `SuiteQLOptions`。例如 `{ limit: 50, offset: 100 }` 读取第 3 页。两个字段均为可选的 `number`，分别表示本页最大行数和跳过的行数。省略时 SDK 不发送对应参数，底层声明标注默认值为 1000 和 0；单页最多 1000 行，offset 须为 limit 的整数倍。`queryAll` 自行翻页，`queryOne` 固定请求一行。
+**分页选项**
+
+`query` 和 `queryAsync` 共用 `SuiteQLOptions`。例如 `{ limit: 50, offset: 100 }` 读取第 3 页。两个字段均为可选的 `number`，分别表示本页最大行数和跳过的行数。省略时 SDK 不发送对应参数，底层声明标注默认值为 1000 和 0；单页最多 1000 行，offset 须为 limit 的整数倍。`queryAll` 自行翻页，`queryOne` 固定请求一行。
 
 <a id="restlet"></a>
 
@@ -84,7 +78,9 @@ const invoice = await ns.record.transform({
 | `ns.restlet.call<T>(options)` | 调用 RESTlet，读取响应体 | `T` | `callRestlet` |
 | `ns.restlet.callRaw<T>(options)` | 调用同一 RESTlet，同时读取状态和响应头 | `FullResponse<T>` | `callRestletRaw` |
 
-**RESTlet 的 options** — `call` 和 `callRaw` 共用 `RestletOptions`，主机与 OAuth scope 由 SDK 自动选择。
+**调用选项**
+
+`call` 和 `callRaw` 共用 `RestletOptions`，主机与 OAuth scope 由 SDK 自动选择。
 
 | 字段与类型 | 用途与省略行为 |
 |---|---|
@@ -108,7 +104,9 @@ const invoice = await ns.record.transform({
 | `ns.batch.get(type, ids, options?)` | 批量读取指定 ID 的记录，可额外指定 `fields`、`expandSubResources` | `AsyncJob` | `batchGet` |
 | `ns.batch.attachJob(idOrLocation)` | 用作业 ID 或完整 Location URL 恢复句柄，也适用于异步 SuiteQL | `AsyncJob`（同步） | `attachJob` |
 
-**Batch 的 options** — 每次提交 1–100 项。`create/update/delete/upsert` 使用 `BatchSubmitOptions`；`get` 使用 `BatchGetOptions`，在相同提交选项上增加两项读取设置。
+**提交选项**
+
+每次提交 1–100 项。`create/update/delete/upsert` 使用 `BatchSubmitOptions`；`get` 使用 `BatchGetOptions`，在相同提交选项上增加两项读取设置。
 
 | 适用方法 | 字段与类型 | 用途与省略行为 |
 |---|---|---|
@@ -117,7 +115,9 @@ const invoice = await ns.record.transform({
 | `get` | `fields?: string` | 以逗号分隔要取的主体字段。省略时读取常规记录内容。与 `expandSubResources: true` 互斥。 |
 | `get` | `expandSubResources?: boolean` | 传 `true` 展开每条记录的子资源，默认不展开。 |
 
-### AsyncJob · 提交后如何取结果
+<a id="jobs"></a>
+
+### AsyncJob · 状态与结果
 
 批处理或异步 SuiteQL 提交成功后，调用者可以保存只读的 `job.id` 或 `job.location`，稍后恢复。以下方法由同一个作业句柄提供。
 
@@ -129,7 +129,7 @@ const invoice = await ns.record.transform({
 | `job.taskResult<T>(taskId)` | 读取单个任务的结果，任务失败时抛错 | `T` |
 | `job.wait<T>(options?)` | 轮询至完成并收集逐项结果 | `BatchWaitResult<T>` |
 
-**wait 的 options**（`BatchWaitOptions`）控制调用方如何等待已提交的作业。
+**等待选项**（`BatchWaitOptions`）控制调用方如何等待已提交的作业。
 
 | 字段与类型 | 用途与省略行为 |
 |---|---|
@@ -153,7 +153,7 @@ for (const item of results) {
 |---|---|---|---|
 | `ns.metadata.get<T>(options?)` | 获取元数据目录，可用 `select` 指定记录类型。`format` 可选 `json`（默认）、`openapi3`、`jsonschema` | `T` | `getMetadata` |
 
-**Metadata 的 options**（`MetadataOptions`）可整体省略。例：`ns.metadata.get({ select: 'customer', format: 'jsonschema' })`。
+**目录选项**（`MetadataOptions`）可整体省略。例：`ns.metadata.get({ select: 'customer', format: 'jsonschema' })`。
 
 | 字段与类型 | 用途与省略行为 |
 |---|---|
@@ -171,7 +171,9 @@ for (const item of results) {
 
 `endpoint` 可为相对路径或应用控制的完整 URL。底层会附带账户的 Bearer Token。`method` 支持 GET、POST、PATCH、PUT、DELETE、HEAD、OPTIONS。
 
-**HTTP 的 options** — `request` 和 `requestRaw` 共用 `RequestOptions & { body?: unknown }`。
+**请求选项**
+
+`request` 和 `requestRaw` 共用 `RequestOptions & { body?: unknown }`。
 
 | 字段与类型 | 用途与省略行为 |
 |---|---|
@@ -199,9 +201,18 @@ console.log(response.status, response.headers['content-type'], response.body.com
 
 三个 Auth 方法直接接收可选的 `scope` 字符串，例如 `ns.auth.clearTokenCache('restlets')`。`AuthScope` 可选 `rest_webservices`、`restlets`、`suite_analytics`。前两个查询默认使用 `rest_webservices`。业务请求按需获取 Token。
 
-## 客户端配置与公共类型
+<a id="config"></a>
 
-`new NetSuiteClient(config: NetSuiteClientOptions)` 使用平铺配置。四个必填字符串为 `accountId`、`clientId`、`certificateId` 和 PEM 内容 `privateKey`。
+## 客户端配置
+
+构造签名为 `new NetSuiteClient(config: NetSuiteClientOptions)`。客户端在首次请求时按 scope 获取 Token。
+
+| 必填字段 | 传入值（均为字符串） |
+|---|---|
+| `accountId` | NetSuite 账户 ID，例如沙箱账户的 `1234567_SB1`。 |
+| `clientId` | Integration Record 的 OAuth 2.0 Client ID。 |
+| `certificateId` | 账户中与该应用及角色关联的 M2M 证书 ID。 |
+| `privateKey` | 与上传证书配对的 PEM 私钥文本。从文件配置时先读取内容。 |
 
 下列时间和次数配置均为 `number`，日志器类型为 `ILogger`。
 
@@ -215,10 +226,27 @@ console.log(response.status, response.headers['content-type'], response.body.com
 | `backoffMultiplier` | 2 | 退避倍率 |
 | `logger` | `NoopLogger` | 可传 `ConsoleLogger(prefix?)` 实例或实现 `ILogger` 的日志器 |
 
-从本包根入口导入全部 51 个上游公开类型，包括记录模型、分页、作业及完整响应。保留 `AsyncJob`、两种日志类和全部七种错误类的原始构造器。进行 `instanceof` 判断时，从与客户端相同的模块入口导入类（ESM 或 CommonJS）。[安装版本的完整类型声明](../node_modules/@brokenrubik/netsuite-sdk/dist/esm/index.d.ts)
+<a id="errors"></a>
 
-## 实现与扩展
+## 异常处理
 
-`src/index.ts` 管理公开导出，`src/client.ts` 创建一个底层客户端，`src/modules/` 按七个模块组织。24 个已有方法直接委托，认证、缓存、重试、分页和作业轮询由底层 SDK 负责。本版设计增加两个方法：`queryOne` 复用分页查询并提取首行，`transform` 复用 HTTP 并整理写入结果。
+HTTP 和 RESTlet 的 Raw 方法也会在非成功响应时抛错。业务请求中的 NetSuite 错误继承自 `NetSuiteError`，可读取 `status`、`message` 和可选的 `body`。客户端与错误类应通过相同的模块入口导入，以便使用 `instanceof`。
 
-以后在所属模块增加方法即可。如果底层 SDK 将来提供原生 `queryOne`，只要保留首行、空结果为 `null` 和异常传播的约定，就可以切换内部实现，业务代码仍调用 `ns.suiteql.queryOne(sql)`。更换底层 SDK 时，还需核对根入口再导出的类型、错误类与作业行为。
+| 错误类 | 常用处理 |
+|---|---|
+| `NetSuiteAuthError` | 检查凭据、scope 和角色权限。 |
+| `NetSuiteValidationError` | 查看 `errorDetails` 中的字段路径和错误码。 |
+| `NetSuiteNotFoundError` | 核对端点、记录类型和 ID。 |
+| `NetSuiteRateLimitError` | 检查并发量及客户端的重试配置。 |
+| `NetSuiteTimeoutError` | 区分单次请求超时和作业等待超时。 |
+| `NetSuiteIdempotencyError` | 批量提交重复且有 `location` 时，可调用 `ns.batch.attachJob(error.location)` 恢复原作业。 |
+
+本地参数校验也可能抛出普通 `Error` 或 `TypeError`。批处理的单项错误见 `job.wait()` 返回的 `results[i].error`。
+
+## 类型与实现
+
+源码按 NetSuite 服务归类。`src/suitetalk/` 包含记录、元数据、SuiteQL 查询和批量异步作业；`src/restlet.ts` 负责调用已部署的 SuiteScript。通用 HTTP 和 Token 缓存分别位于 `src/http.ts` 和 `src/auth.ts`，由 `src/client.ts` 统一装配。
+
+记录模型（如 `Customer`）、`TransformOptions`、`PaginatedResponse<Row>`、`MutationResult`、`FullResponse<T>` 及 `BatchWaitResult<T>` 均可从包根入口导入。使用内置日志时可传入 `new ConsoleLogger('ERP')`，默认使用 `NoopLogger`。
+
+七个模块共享一个底层客户端。上表列出了 24 个委托方法的对应关系；`queryOne` 复用分页查询，`transform` 复用 HTTP 请求。新增能力可以在所属模块内组合已有调用，保持调用方的接口稳定。

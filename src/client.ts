@@ -1,11 +1,11 @@
 import { NetSuiteClient as UpstreamClient, type NetSuiteClientOptions } from '@brokenrubik/netsuite-sdk';
-import { createRecordModule } from './modules/record.js';
-import { createSuiteqlModule } from './modules/suiteql.js';
-import { createRestletModule } from './modules/restlet.js';
-import { createBatchModule } from './modules/batch.js';
-import { createMetadataModule } from './modules/metadata.js';
-import { createHttpModule } from './modules/http.js';
-import { createAuthModule } from './modules/auth.js';
+import { createRecordModule } from './suitetalk/record.js';
+import { createSuiteqlModule } from './suitetalk/suiteql.js';
+import { createRestletModule } from './restlet.js';
+import { createBatchModule } from './suitetalk/batch.js';
+import { createMetadataModule } from './suitetalk/metadata.js';
+import { createHttpModule } from './http.js';
+import { createAuthModule } from './auth.js';
 
 export class NetSuiteClient {
   readonly record;
