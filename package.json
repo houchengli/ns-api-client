@@ -1,0 +1,42 @@
+{
+  "name": "ns-api-client",
+  "version": "0.1.0",
+  "description": "Modular TypeScript SDK for NetSuite REST services",
+  "main": "./dist/index.cjs",
+  "scripts": {
+    "build": "tsup src/index.ts --format esm,cjs --target node18 --dts --clean",
+    "typecheck": "tsc --noEmit && tsc -p docs",
+    "test": "npm run typecheck && node --test",
+    "prepack": "npm run build"
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "@brokenrubik/netsuite-sdk": "0.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "18.19.130",
+    "tsup": "8.5.1",
+    "typescript": "5.9.3"
+  },
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  }
+}
