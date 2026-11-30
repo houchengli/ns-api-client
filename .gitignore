@@ -4,3 +4,6 @@ dist/
 *.tsbuildinfo
 .env
 *.pem
+.vscode/
+package-lock.json
+yarn.lock
