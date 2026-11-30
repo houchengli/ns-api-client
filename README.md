@@ -2,9 +2,23 @@
 
 面向 Node.js 的 TypeScript NetSuite SDK。一个 `NetSuiteClient` 可以读写记录、执行 SuiteQL、调用 RESTlet、提交批量作业，以及访问元数据和底层 HTTP。七个模块共享认证、Token 缓存和重试配置。[完整 API 与选项](docs/api.md)
 
-## 从本地安装
+## 安装
 
-需要 Node.js 18 或更高版本。包提供 ESM、CommonJS 入口及 TypeScript 类型声明。在 SDK 仓库根目录安装依赖并生成可安装的包：
+需要 Node.js 18 或更高版本。包提供 ESM、CommonJS 入口及 TypeScript 类型声明。
+
+### 从 GitHub 仓库安装
+
+代码推送到 GitHub 后，在业务项目中运行以下命令，将 `OWNER`、仓库名和引用替换为实际值。示例使用版本标签，也可以指定提交 SHA。
+
+```sh
+npm install "git+https://github.com/OWNER/ns-api-client.git#v0.1.0"
+```
+
+npm 会在打包 Git 依赖时运行 `prepare`，生成 `dist/`。私有仓库需要给安装环境配置读取权限。如果 npm 报 `EALLOWGIT`，可在安装命令中加 `--allow-git=root`，允许当前项目直接声明的 Git 依赖。
+
+### 从本地安装
+
+在 SDK 仓库根目录安装依赖并生成可安装的包。
 
 ```sh
 npm install
