@@ -60,7 +60,7 @@ const invoice = await ns.record.transform({
 });
 ```
 
-转换使用 `POST /services/rest/record/v1/{fromType}/{fromId}/!transform/{toType}`。支持的来源和目标组合由 NetSuite 决定，成功时可返回 204，封装从响应头整理目标记录信息。[Oracle 记录转换说明](https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/section_157901123882.html)
+转换使用 `POST /services/rest/record/v1/{fromType}/{fromId}/!transform/{toType}`。支持的来源和目标组合由 NetSuite 决定，成功时可返回 204，封装从响应头整理目标记录信息。转换沿用客户端的重试配置；连接中断且提交结果不明时，再次提交可能创建第二条记录。[Oracle 记录转换说明](https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/section_157901123882.html)
 
 <a id="suiteql"></a>
 
@@ -215,10 +215,10 @@ console.log(response.status, response.headers['content-type'], response.body.com
 | `backoffMultiplier` | 2 | 退避倍率 |
 | `logger` | `NoopLogger` | 可传 `ConsoleLogger(prefix?)` 实例或实现 `ILogger` 的日志器 |
 
-从本包根入口导入全部 51 个上游公开类型，包括记录模型、分页、作业及完整响应。保留 `AsyncJob`、两种日志类和全部七种错误类的构造签名与 `instanceof` 行为。[安装版本的完整类型声明](../node_modules/@brokenrubik/netsuite-sdk/dist/esm/index.d.ts)
+从本包根入口导入全部 51 个上游公开类型，包括记录模型、分页、作业及完整响应。保留 `AsyncJob`、两种日志类和全部七种错误类的原始构造器。进行 `instanceof` 判断时，从与客户端相同的模块入口导入类（ESM 或 CommonJS）。[安装版本的完整类型声明](../node_modules/@brokenrubik/netsuite-sdk/dist/esm/index.d.ts)
 
 ## 实现与扩展
 
 `src/index.ts` 管理公开导出，`src/client.ts` 创建一个底层客户端，`src/modules/` 按七个模块组织。24 个已有方法直接委托，认证、缓存、重试、分页和作业轮询由底层 SDK 负责。本版设计增加两个方法：`queryOne` 复用分页查询并提取首行，`transform` 复用 HTTP 并整理写入结果。
 
-以后在所属模块增加方法即可。如果底层 SDK 将来提供原生 `queryOne`，只要保留首行、空结果为 `null` 和异常传播的约定，就可以切换内部实现，业务代码仍调用 `ns.suiteql.queryOne(sql)`。更换底层 SDK 时，还需核对根入口再导出的类型、错误类与作业行为。当前文档为设计稿。
+以后在所属模块增加方法即可。如果底层 SDK 将来提供原生 `queryOne`，只要保留首行、空结果为 `null` 和异常传播的约定，就可以切换内部实现，业务代码仍调用 `ns.suiteql.queryOne(sql)`。更换底层 SDK 时，还需核对根入口再导出的类型、错误类与作业行为。
